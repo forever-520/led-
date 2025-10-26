@@ -1,0 +1,21 @@
+#ifndef __SERIAL_H
+#define __SERIAL_H
+
+#include <stdio.h>
+#include <stdint.h>
+
+void Serial_Init(void);
+void Serial_SendByte(uint8_t Byte);
+void Serial_SendArray(const uint8_t *Array, uint16_t Length);
+void Serial_SendString(const char *String);
+void Serial_SendNumber(uint32_t Number, uint8_t Length);
+void Serial_Printf(char *format, ...);
+uint8_t Serial_GetRxFlag(void);
+uint8_t Serial_GetRxData(void);
+
+void Serial2_Init(void);
+void Serial2_SendByte(uint8_t Byte);
+void Serial2_SendString(const char *String);
+void Serial2_Printf(char *format, ...);
+
+#endif
