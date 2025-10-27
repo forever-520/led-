@@ -1,3 +1,26 @@
+/**
+ ******************************************************************************
+ * @file    esp8266.c
+ * @brief   ESP8266 WiFi模块驱动实现（支持华为云IoTDA MQTT通信）
+ * @note    功能特性：
+ *          - WiFi连接管理
+ *          - MQTT客户端配置与连接（华为云IoTDA平台）
+ *          - 数据上报（传感器数据、系统状态）
+ *          - 命令接收与解析（云平台下发的控制指令）
+ *          - 命令应答（上报命令执行结果）
+ *
+ *          通信协议：
+ *          - AT指令集与ESP8266交互
+ *          - MQTT 3.1.1协议与云平台通信
+ *          - JSON格式数据封装
+ *
+ *          华为云IoTDA主题：
+ *          - 属性上报：$oc/devices/{deviceId}/sys/properties/report
+ *          - 命令订阅：$oc/devices/{deviceId}/sys/commands/#
+ *          - 命令应答：$oc/devices/{deviceId}/sys/commands/response/request_id={requestId}
+ ******************************************************************************
+ */
+
 #include "stm32f10x.h"
 #include "esp8266.h"
 #include "Serial.h"
@@ -5,153 +28,242 @@
 #include <stdio.h>
 #include <string.h>
 
-#define HUAWEI_DEVICE_ID    "68ed06204609c465bf2bfe5d_dev1"
-#define HUAWEI_CLIENT_ID    "68ed06204609c465bf2bfe5d_dev1_0_0_2025101405"
-#define HUAWEI_PASSWORD     "36b94ced9c856c6a50e3fef5d2f3caa002aa3282a51ef57d3ed353f166c63b90"
-#define HUAWEI_SERVER       "33272d6eef.st1.iotda-device.cn-north-4.myhuaweicloud.com"
-#define HUAWEI_PORT         1883
+// 华为云IoTDA设备认证信息
+#define HUAWEI_DEVICE_ID    "68ed06204609c465bf2bfe5d_dev1"                      // 设备ID
+#define HUAWEI_CLIENT_ID    "68ed06204609c465bf2bfe5d_dev1_0_0_2025101405"      // 客户端ID
+#define HUAWEI_PASSWORD     "36b94ced9c856c6a50e3fef5d2f3caa002aa3282a51ef57d3ed353f166c63b90"  // 设备密钥
+#define HUAWEI_SERVER       "33272d6eef.st1.iotda-device.cn-north-4.myhuaweicloud.com"  // MQTT服务器地址
+#define HUAWEI_PORT         1883                                                 // MQTT端口（非加密）
 
-#define RX_BUFFER_SIZE      512U
-#define DEFAULT_TIMEOUT_MS  1000U
+// 接收缓冲区配置
+#define RX_BUFFER_SIZE      512U                    // 接收缓冲区大小
+#define DEFAULT_TIMEOUT_MS  1000U                   // 默认超时时间（毫秒）
 
-static uint8_t rx_buffer[RX_BUFFER_SIZE];
-static uint16_t rx_index = 0U;
+// 接收缓冲区（存储ESP8266返回的数据）
+static uint8_t rx_buffer[RX_BUFFER_SIZE];          // 数据缓冲区
+static uint16_t rx_index = 0U;                     // 当前写入位置
 
+/**
+ * @brief  清空接收缓冲区（内部函数）
+ * @note   将缓冲区清零并重置写入位置
+ */
 static void esp8266_reset_buffer(void)
 {
-	memset(rx_buffer, 0, sizeof(rx_buffer));
-	rx_index = 0U;
+	memset(rx_buffer, 0, sizeof(rx_buffer));  // 清零缓冲区
+	rx_index = 0U;                             // 重置写入位置
 }
 
+/**
+ * @brief  向接收缓冲区追加一个字节（内部函数）
+ * @param  byte 要追加的字节
+ * @note   自动添加字符串结束符'\0'，防止缓冲区溢出
+ */
 static void esp8266_push_byte(uint8_t byte)
 {
-    if (rx_index < (RX_BUFFER_SIZE - 1U))
-    {
-        rx_buffer[rx_index++] = byte;
-        rx_buffer[rx_index] = '\0';
-    }
+	// 检查缓冲区是否还有空间（保留1字节给'\0'）
+	if (rx_index < (RX_BUFFER_SIZE - 1U))
+	{
+		rx_buffer[rx_index++] = byte;   // 写入字节
+		rx_buffer[rx_index] = '\0';     // 添加字符串结束符
+	}
 }
 
+/**
+ * @brief  从串口读取所有可用数据到缓冲区（内部函数）
+ * @note   非阻塞读取，读完所有当前可用数据后立即返回
+ */
 static void esp8266_poll_uart(void)
 {
+	// 循环读取直到串口缓冲区为空
 	while (Serial_GetRxFlag() == 1U)
 	{
 		esp8266_push_byte(Serial_GetRxData());
 	}
 }
 
+/**
+ * @brief  检查接收缓冲区是否包含指定字符串（内部函数）
+ * @param  token 要查找的字符串
+ * @return 1：包含，0：不包含
+ */
 static uint8_t esp8266_buffer_contains(const char *token)
 {
-    return (token != NULL && strstr((char *)rx_buffer, token) != NULL) ? 1U : 0U;
+	return (token != NULL && strstr((char *)rx_buffer, token) != NULL) ? 1U : 0U;
 }
 
-// 提取 request_id（从包含 "/sys/commands/" 的字符串中）
+/**
+ * @brief  从MQTT主题中提取request_id（内部函数）
+ * @param  str 包含主题的字符串
+ * @param  out 输出缓冲区
+ * @param  out_size 输出缓冲区大小
+ * @return 1：提取成功，0：提取失败
+ * @note   用于命令应答时获取请求ID
+ *         华为云命令格式：$oc/devices/{id}/sys/commands/response/request_id=xxx
+ */
 static uint8_t extract_request_id_from_topic(const char *str, char *out, uint16_t out_size)
 {
-    if (out == NULL || out_size == 0U || str == NULL) return 0U;
-    const char *p = strstr(str, "request_id=");
-    if (p == NULL) { out[0] = '\0'; return 0U; }
-    p += strlen("request_id=");
-    uint16_t i = 0U;
-    while (*p != '\0' && *p != '"' && *p != ',' && *p != '{' && i < (out_size - 1U)) {
-        out[i++] = *p++;
-    }
-    out[i] = '\0';
-    return (i > 0U) ? 1U : 0U;
+	// 参数检查
+	if (out == NULL || out_size == 0U || str == NULL) return 0U;
+
+	// 查找"request_id="标记
+	const char *p = strstr(str, "request_id=");
+	if (p == NULL) { out[0] = '\0'; return 0U; }
+
+	// 跳过"request_id="
+	p += strlen("request_id=");
+
+	// 提取request_id值（直到遇到分隔符）
+	uint16_t i = 0U;
+	while (*p != '\0' && *p != '"' && *p != ',' && *p != '{' && i < (out_size - 1U)) {
+		out[i++] = *p++;
+	}
+	out[i] = '\0';
+
+	return (i > 0U) ? 1U : 0U;
 }
 
-// 调试输出（限制长度，避免阻塞）
+/**
+ * @brief  调试输出函数（限制长度，内部函数）
+ * @param  s 要输出的字符串
+ * @param  max_len 最大输出长度
+ * @note   用于调试时打印长字符串，避免阻塞主程序
+ */
 static void debug_print_limited(const char *s, uint16_t max_len)
 {
-    if (s == NULL) return;
-    for (uint16_t i = 0; i < max_len && s[i] != '\0'; i++)
-    {
-        Serial2_SendByte((uint8_t)s[i]);
-    }
-    Serial2_SendString("\r\n");
+	if (s == NULL) return;
+
+	// 逐字符输出，最多输出max_len个字符
+	for (uint16_t i = 0; i < max_len && s[i] != '\0'; i++)
+	{
+		Serial2_SendByte((uint8_t)s[i]);
+	}
+	Serial2_SendString("\r\n");
 }
 
+/**
+ * @brief  清空ESP8266接收缓冲区
+ * @note   在发送新命令前调用，避免旧数据干扰
+ */
 void ESP8266_Clear(void)
 {
 	esp8266_reset_buffer();
 }
 
+/**
+ * @brief  等待ESP8266返回指定字符串
+ * @param  Res 期望的响应字符串
+ * @param  TimeoutMs 超时时间（毫秒），0表示使用默认值
+ * @return 1：收到期望响应，0：超时或收到错误响应
+ * @note   自动检测ERROR、FAIL、busy等错误标志
+ */
 uint8_t ESP8266_WaitRes(const char *Res, uint32_t TimeoutMs)
 {
+	// 使用默认超时时间
 	if (TimeoutMs == 0U)
 	{
 		TimeoutMs = DEFAULT_TIMEOUT_MS;
 	}
 
+	// 轮询等待响应
 	uint32_t elapsed = 0U;
 	while (elapsed < TimeoutMs)
 	{
-		esp8266_poll_uart();
+		esp8266_poll_uart();  // 读取串口数据
 
+		// 检查是否收到期望的响应
 		if (Res != NULL && esp8266_buffer_contains(Res))
 		{
-			return 1U;
+			return 1U;  // 成功
 		}
 
+		// 检查是否收到错误响应
 		if (esp8266_buffer_contains("ERROR") ||
 			esp8266_buffer_contains("FAIL") ||
 			esp8266_buffer_contains("busy"))
 		{
-			return 0U;
+			return 0U;  // 失败
 		}
 
 		Delay_ms(1U);
 		elapsed++;
 	}
 
+	// 超时前最后再读取一次
 	esp8266_poll_uart();
 	return (Res != NULL) ? esp8266_buffer_contains(Res) : 0U;
 }
 
+/**
+ * @brief  发送AT命令并等待响应（支持重试）
+ * @param  Cmd AT命令字符串（如"AT\r\n"）
+ * @param  Res 期望的响应字符串（如"OK"）
+ * @param  RetryNum 重试次数，0表示只尝试1次
+ * @param  RetryDelayMs 重试间隔（毫秒）
+ * @param  TimeoutMs 单次等待超时时间（毫秒）
+ * @return 1：成功，0：失败
+ * @note   自动清空缓冲区，支持失败重试机制
+ */
 uint8_t ESP8266_SendCmd(const char *Cmd, const char *Res, uint8_t RetryNum, uint16_t RetryDelayMs, uint32_t TimeoutMs)
 {
+	// 计算实际尝试次数（至少1次）
 	uint8_t attempts = (RetryNum == 0U) ? 1U : RetryNum;
 
+	// 循环尝试发送命令
 	for (uint8_t i = 0U; i < attempts; i++)
 	{
-		ESP8266_Clear();
-		Serial_SendString(Cmd);
+		ESP8266_Clear();           // 清空缓冲区
+		Serial_SendString(Cmd);    // 发送AT命令
 
+		// 等待响应
 		if (ESP8266_WaitRes(Res, TimeoutMs))
 		{
-			return 1U;
+			return 1U;  // 成功
 		}
 
-		if (RetryDelayMs > 0U)
+		// 失败后延时再重试（最后一次失败不延时）
+		if (RetryDelayMs > 0U && i < attempts - 1)
 		{
 			Delay_ms(RetryDelayMs);
 		}
 	}
 
-	return 0U;
+	return 0U;  // 所有尝试均失败
 }
 
+/**
+ * @brief  连接WiFi热点
+ * @param  Name WiFi名称（SSID）
+ * @param  Pwd WiFi密码
+ * @return 1：连接成功，0：连接失败
+ * @note   使用AT+CWJAP命令连接WiFi
+ *         超时时间20秒（WiFi连接通常需要较长时间）
+ *         兼容"OK"、"WIFI CONNECTED"、"WIFI GOT IP"多种响应
+ */
 uint8_t ESP8266_ConnectWiFi(uint8_t *Name, uint8_t *Pwd)
 {
 	char cmd[128];
+
+	// 构造AT+CWJAP命令
 	int written = snprintf(cmd, sizeof(cmd), "AT+CWJAP=\"%s\",\"%s\"\r\n", Name, Pwd);
 	if (written < 0 || written >= (int)sizeof(cmd))
 	{
-		return 0U;
+		return 0U;  // 命令太长，缓冲区不足
 	}
 
+	// 发送连接命令，等待"OK"响应
 	if (ESP8266_SendCmd(cmd, "OK", 1U, 0U, 20000U))
 	{
-		return 1U;
+		return 1U;  // 连接成功
 	}
 
+	// 检查是否收到其他成功标志
 	esp8266_poll_uart();
 	if (esp8266_buffer_contains("WIFI CONNECTED") || esp8266_buffer_contains("WIFI GOT IP"))
 	{
-		return 1U;
+		return 1U;  // 连接成功
 	}
 
-	return 0U;
+	return 0U;  // 连接失败
 }
 
 uint8_t ESP8266_ConfigUserInfo(uint8_t *ClientId, uint8_t *Username, uint8_t *Password)

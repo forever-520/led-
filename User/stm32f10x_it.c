@@ -1,46 +1,42 @@
 /**
   ******************************************************************************
-  * @file    Project/STM32F10x_StdPeriph_Template/stm32f10x_it.c 
-  * @author  MCD Application Team
+  * @file    stm32f10x_it.c
+  * @brief   中断服务例程文件
+  * @note    本文件包含所有异常处理程序和外设中断服务例程的实现
+  *
+  * @author  MCD Application Team (原始模板)
   * @version V3.5.0
   * @date    08-April-2011
-  * @brief   Main Interrupt Service Routines.
-  *          This file provides template for all exceptions handler and 
-  *          peripherals interrupt service routine.
   ******************************************************************************
   * @attention
   *
-  * THE PRESENT FIRMWARE WHICH IS FOR GUIDANCE ONLY AIMS AT PROVIDING CUSTOMERS
-  * WITH CODING INFORMATION REGARDING THEIR PRODUCTS IN ORDER FOR THEM TO SAVE
-  * TIME. AS A RESULT, STMICROELECTRONICS SHALL NOT BE HELD LIABLE FOR ANY
-  * DIRECT, INDIRECT OR CONSEQUENTIAL DAMAGES WITH RESPECT TO ANY CLAIMS ARISING
-  * FROM THE CONTENT OF SUCH FIRMWARE AND/OR THE USE MADE BY CUSTOMERS OF THE
-  * CODING INFORMATION CONTAINED HEREIN IN CONNECTION WITH THEIR PRODUCTS.
+  * 本固件仅供指导使用，旨在为客户提供有关其产品的编码信息，以节省时间。
+  * 因此，意法半导体公司对因使用本固件内容而产生的任何直接、间接或后果性损害不承担责任。
   *
   * <h2><center>&copy; COPYRIGHT 2011 STMicroelectronics</center></h2>
   ******************************************************************************
   */
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ----------------------------------------------------------------*/
 #include "stm32f10x_it.h"
 
 /** @addtogroup STM32F10x_StdPeriph_Template
   * @{
   */
 
-/* Private typedef -----------------------------------------------------------*/
-/* Private define ------------------------------------------------------------*/
-/* Private macro -------------------------------------------------------------*/
-/* Private variables ---------------------------------------------------------*/
-/* Private function prototypes -----------------------------------------------*/
-/* Private functions ---------------------------------------------------------*/
+/* 私有类型定义 --------------------------------------------------------------*/
+/* 私有宏定义 ----------------------------------------------------------------*/
+/* 私有变量 ------------------------------------------------------------------*/
+/* 私有函数原型 --------------------------------------------------------------*/
+/* 私有函数 ------------------------------------------------------------------*/
 
 /******************************************************************************/
-/*            Cortex-M3 Processor Exceptions Handlers                         */
+/*            Cortex-M3 处理器异常处理程序                                    */
 /******************************************************************************/
 
 /**
-  * @brief  This function handles NMI exception.
+  * @brief  NMI 异常处理函数
+  * @note   当发生不可屏蔽中断（Non-Maskable Interrupt）时调用此函数
   * @param  None
   * @retval None
   */
@@ -49,59 +45,64 @@ void NMI_Handler(void)
 }
 
 /**
-  * @brief  This function handles Hard Fault exception.
+  * @brief  硬件错误异常处理函数
+  * @note   当发生硬件故障（如非法内存访问、除零等严重错误）时调用此函数
   * @param  None
   * @retval None
   */
 void HardFault_Handler(void)
 {
-  /* Go to infinite loop when Hard Fault exception occurs */
+  /* 发生硬件错误异常时进入无限循环，防止系统继续运行 */
   while (1)
   {
   }
 }
 
 /**
-  * @brief  This function handles Memory Manage exception.
+  * @brief  内存管理异常处理函数
+  * @note   当发生内存管理错误（如访问受保护的内存区域）时调用此函数
   * @param  None
   * @retval None
   */
 void MemManage_Handler(void)
 {
-  /* Go to infinite loop when Memory Manage exception occurs */
+  /* 发生内存管理异常时进入无限循环，防止系统继续运行 */
   while (1)
   {
   }
 }
 
 /**
-  * @brief  This function handles Bus Fault exception.
+  * @brief  总线错误异常处理函数
+  * @note   当发生总线访问错误（如访问无效地址、总线超时等）时调用此函数
   * @param  None
   * @retval None
   */
 void BusFault_Handler(void)
 {
-  /* Go to infinite loop when Bus Fault exception occurs */
+  /* 发生总线错误异常时进入无限循环，防止系统继续运行 */
   while (1)
   {
   }
 }
 
 /**
-  * @brief  This function handles Usage Fault exception.
+  * @brief  用法错误异常处理函数
+  * @note   当发生用法错误（如执行未定义指令、未对齐访问等）时调用此函数
   * @param  None
   * @retval None
   */
 void UsageFault_Handler(void)
 {
-  /* Go to infinite loop when Usage Fault exception occurs */
+  /* 发生用法错误异常时进入无限循环，防止系统继续运行 */
   while (1)
   {
   }
 }
 
 /**
-  * @brief  This function handles SVCall exception.
+  * @brief  系统服务调用异常处理函数
+  * @note   当执行 SVC 指令时调用此函数（通常用于操作系统任务切换）
   * @param  None
   * @retval None
   */
@@ -110,7 +111,8 @@ void SVC_Handler(void)
 }
 
 /**
-  * @brief  This function handles Debug Monitor exception.
+  * @brief  调试监视器异常处理函数
+  * @note   当使用调试监视器功能时调用此函数
   * @param  None
   * @retval None
   */
@@ -119,7 +121,8 @@ void DebugMon_Handler(void)
 }
 
 /**
-  * @brief  This function handles PendSVC exception.
+  * @brief  可挂起系统调用异常处理函数
+  * @note   当需要进行上下文切换时调用此函数（通常用于 RTOS）
   * @param  None
   * @retval None
   */
@@ -128,7 +131,8 @@ void PendSV_Handler(void)
 }
 
 /**
-  * @brief  This function handles SysTick Handler.
+  * @brief  系统滴答定时器中断处理函数
+  * @note   系统滴答定时器中断，通常用于操作系统时基或延时函数
   * @param  None
   * @retval None
   */
@@ -137,14 +141,14 @@ void SysTick_Handler(void)
 }
 
 /******************************************************************************/
-/*                 STM32F10x Peripherals Interrupt Handlers                   */
-/*  Add here the Interrupt Handler for the used peripheral(s) (PPP), for the  */
-/*  available peripheral interrupt handler's name please refer to the startup */
-/*  file (startup_stm32f10x_xx.s).                                            */
+/*                 STM32F10x 外设中断处理程序                                 */
+/*  在此添加所使用外设的中断处理程序，外设中断处理程序名称请参考启动文件    */
+/*  (startup_stm32f10x_xx.s)                                                 */
 /******************************************************************************/
 
 /**
-  * @brief  This function handles PPP interrupt request.
+  * @brief  外设中断请求处理函数示例
+  * @note   这是一个外设中断处理程序的模板
   * @param  None
   * @retval None
   */

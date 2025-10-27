@@ -2,6 +2,11 @@
  ******************************************************************************
  * @file    KeyHandler.c
  * @brief   按键处理模块实现
+ * @note    根据系统当前模式处理按键事件
+ *          支持短按和长按识别，不同模式下按键功能不同
+ *          手动模式：所有按键可用，支持LED、风扇、窗户控制
+ *          自动模式：仅K1可用，用于切换模式
+ *          远程模式：支持主界面和定时界面的按键操作
  ******************************************************************************
  */
 
@@ -12,6 +17,8 @@
 
 /**
  * @brief  按键处理初始化
+ * @note   按键硬件已在Key_Init()中初始化，这里预留扩展接口
+ * @retval 无
  */
 void KeyHandler_Init(void)
 {
@@ -21,36 +28,44 @@ void KeyHandler_Init(void)
 /**
  * @brief  处理按键事件（根据当前模式调用不同的处理函数）
  * @param  key_num: 按键编号（1-4）
- * @note   旧接口，兼容性保留
+ * @note   旧接口，兼容性保留，建议使用KeyHandler_ProcessEvent()
+ * @retval 无
  */
 void KeyHandler_Process(uint8_t key_num)
 {
-    if (key_num == 0) return;  // 无按键按下
+    if (key_num == 0) return;  // 无按键按下，直接返回
 
     // 获取带长按判断的按键事件
     KeyEvent_t event = Key_Scan();
-    if (event.key_num == KEY_NONE) return;
+    if (event.key_num == KEY_NONE) return;  // 无有效按键事件
 
+    // 调用新接口处理按键事件
     KeyHandler_ProcessEvent(event);
 }
 
 /**
  * @brief  处理按键事件（新接口，直接传入KeyEvent_t）
  * @param  event: 按键事件（包含按键编号和类型）
+ * @note   根据当前系统模式分发按键事件到不同的处理函数
+ *         手动模式：KeyHandler_Manual_New()
+ *         自动模式：KeyHandler_Auto()
+ *         远程模式：KeyHandler_Remote_New()
+ * @retval 无
  */
 void KeyHandler_ProcessEvent(KeyEvent_t event)
 {
-    if (event.key_num == KEY_NONE) return;
+    if (event.key_num == KEY_NONE) return;  // 无有效按键事件
 
+    // 根据系统模式分发按键事件
     switch (g_system.system_mode) {
         case MODE_MANUAL:
-            KeyHandler_Manual_New(event);
+            KeyHandler_Manual_New(event);  // 手动模式按键处理
             break;
         case MODE_AUTO:
-            KeyHandler_Auto(event.key_num);
+            KeyHandler_Auto(event.key_num);  // 自动模式按键处理（仅K1有效）
             break;
         case MODE_REMOTE:
-            KeyHandler_Remote_New(event);
+            KeyHandler_Remote_New(event);  // 远程模式按键处理
             break;
     }
 }

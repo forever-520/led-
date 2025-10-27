@@ -1,49 +1,48 @@
 /**
   ******************************************************************************
-  * @file    Project/STM32F10x_StdPeriph_Template/stm32f10x_it.h 
-  * @author  MCD Application Team
+  * @file    stm32f10x_it.h
+  * @brief   中断处理程序头文件
+  * @note    本文件包含中断处理程序的函数声明
+  *
+  * @author  MCD Application Team (原始模板)
   * @version V3.5.0
   * @date    08-April-2011
-  * @brief   This file contains the headers of the interrupt handlers.
   ******************************************************************************
   * @attention
   *
-  * THE PRESENT FIRMWARE WHICH IS FOR GUIDANCE ONLY AIMS AT PROVIDING CUSTOMERS
-  * WITH CODING INFORMATION REGARDING THEIR PRODUCTS IN ORDER FOR THEM TO SAVE
-  * TIME. AS A RESULT, STMICROELECTRONICS SHALL NOT BE HELD LIABLE FOR ANY
-  * DIRECT, INDIRECT OR CONSEQUENTIAL DAMAGES WITH RESPECT TO ANY CLAIMS ARISING
-  * FROM THE CONTENT OF SUCH FIRMWARE AND/OR THE USE MADE BY CUSTOMERS OF THE
-  * CODING INFORMATION CONTAINED HEREIN IN CONNECTION WITH THEIR PRODUCTS.
+  * 本固件仅供指导使用，旨在为客户提供有关其产品的编码信息，以节省时间。
+  * 因此，意法半导体公司对因使用本固件内容而产生的任何直接、间接或后果性损害不承担责任。
   *
   * <h2><center>&copy; COPYRIGHT 2011 STMicroelectronics</center></h2>
   ******************************************************************************
-  */ 
+  */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止递归包含 --------------------------------------------------------------*/
 #ifndef __STM32F10x_IT_H
 #define __STM32F10x_IT_H
 
 #ifdef __cplusplus
  extern "C" {
-#endif 
+#endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ----------------------------------------------------------------*/
 #include "stm32f10x.h"
 
-/* Exported types ------------------------------------------------------------*/
-/* Exported constants --------------------------------------------------------*/
-/* Exported macro ------------------------------------------------------------*/
-/* Exported functions ------------------------------------------------------- */
+/* 导出类型定义 --------------------------------------------------------------*/
+/* 导出常量定义 --------------------------------------------------------------*/
+/* 导出宏定义 ----------------------------------------------------------------*/
+/* 导出函数声明 --------------------------------------------------------------*/
 
-void NMI_Handler(void);
-void HardFault_Handler(void);
-void MemManage_Handler(void);
-void BusFault_Handler(void);
-void UsageFault_Handler(void);
-void SVC_Handler(void);
-void DebugMon_Handler(void);
-void PendSV_Handler(void);
-void SysTick_Handler(void);
+/* Cortex-M3 处理器异常处理程序 */
+void NMI_Handler(void);          /* NMI 异常处理函数 */
+void HardFault_Handler(void);    /* 硬件错误异常处理函数 */
+void MemManage_Handler(void);    /* 内存管理异常处理函数 */
+void BusFault_Handler(void);     /* 总线错误异常处理函数 */
+void UsageFault_Handler(void);   /* 用法错误异常处理函数 */
+void SVC_Handler(void);          /* 系统服务调用异常处理函数 */
+void DebugMon_Handler(void);     /* 调试监视器异常处理函数 */
+void PendSV_Handler(void);       /* 可挂起系统调用异常处理函数 */
+void SysTick_Handler(void);      /* 系统滴答定时器中断处理函数 */
 
 #ifdef __cplusplus
 }
